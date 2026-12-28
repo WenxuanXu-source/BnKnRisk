@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>風險監控 · ARGUS</title>
+<meta name="description" content="ARGUS — Autonomous Financial Intelligence。數據來自 ARGUS Core 自動發布的真實快照；本站為研究紀錄，不構成投資建議。">
+<style>
+:root{--bg:#0a0a0c;--panel:#131318;--panel2:#17171d;--border:#26262e;--text:#e8e6e3;--muted:#8b8a93;
+--purple:#9a6bff;--gold:#e9c46a;--red:#e5484d;--green:#46a758}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.7 Georgia,'Palatino Linotype','Noto Serif TC',serif;min-height:100vh}
+a{color:var(--purple);text-decoration:none}a:hover{text-decoration:underline}
+header{border-bottom:1px solid var(--border);padding:28px 24px 20px;max-width:1200px;margin:0 auto}
+h1{font-size:26px;letter-spacing:.05em;color:var(--gold);font-weight:600}
+h1 .mark{color:var(--purple)}
+.sub{color:var(--muted);font-size:13px;margin-top:4px}
+nav.sites{display:flex;flex-wrap:wrap;gap:6px;padding:10px 24px;max-width:1200px;margin:0 auto;border-bottom:1px solid var(--border)}
+nav.sites a{color:var(--muted);font-size:13px;padding:4px 10px;border:1px solid transparent;border-radius:6px}
+nav.sites a:hover{color:var(--text);text-decoration:none}
+nav.sites a.cur{color:var(--purple);border-color:var(--purple)}
+.toolbar{display:flex;justify-content:flex-end;gap:10px;padding:8px 24px;max-width:1200px;margin:0 auto}
+.toolbar button{background:none;border:1px solid var(--border);color:var(--muted);padding:3px 12px;border-radius:6px;cursor:pointer;font:inherit;font-size:12px}
+.toolbar button.on{color:var(--gold);border-color:var(--gold)}
+main{max-width:1200px;margin:0 auto;padding:10px 24px 60px}
+.intro{color:var(--muted);font-size:14px;margin:10px 0 26px;border-left:2px solid var(--purple);padding-left:14px}
+section{margin-bottom:34px}
+h2{font-size:17px;color:var(--purple);letter-spacing:.04em;margin-bottom:10px;font-weight:600}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:16px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{color:var(--muted);text-align:left;font-weight:400;border-bottom:1px solid var(--border);padding:7px 9px;white-space:nowrap}
+td{border-bottom:1px solid #1c1c22;padding:7px 9px;vertical-align:top}
+tr:hover td{background:var(--panel2)}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.kv .cell{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px}
+.kv .k{color:var(--muted);font-size:12px}.kv .v{font-size:19px;margin-top:2px;color:var(--gold)}
+.empty{color:var(--muted);font-style:italic;padding:18px 4px}
+.badge{display:inline-block;padding:0 9px;border-radius:10px;border:1px solid var(--border);font-size:12px;color:var(--muted)}
+.badge.ok,.badge.up,.badge.buy{border-color:var(--green);color:var(--green)}
+.badge.degraded,.badge.down,.badge.flat,.badge.error,.badge.critical,.badge.sell{border-color:var(--red);color:var(--red)}
+.badge.warn,.badge.high{border-color:var(--gold);color:var(--gold)}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.report{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:10px}
+.report .who{color:var(--gold);font-size:14px;margin-bottom:6px}
+.report .narr{font-size:14px;white-space:pre-wrap}
+.report .facts{color:var(--muted);font-size:12px;margin-top:8px;white-space:pre-wrap;max-height:150px;overflow:auto}
+.json{color:var(--muted);font-size:12px;white-space:pre-wrap;word-break:break-all;max-width:420px}
+footer{border-top:1px solid var(--border);padding:18px 24px;max-width:1200px;margin:0 auto;color:var(--muted);font-size:12px}
+svg.spark{width:100%;height:120px}
+svg.spark polyline{fill:none;stroke:var(--purple);stroke-width:2}
+</style>
+</head>
+<body>
+<header><h1></h1><div class="sub">Autonomous Financial Intelligence · 自主金融研究系統 · 非投資建議 / Not investment advice</div></header>
+<div class="toolbar"><button id="zh" onclick="setLang('zh')">繁體中文</button><button id="en" onclick="setLang('en')">English</button></div>
+<nav class="sites" id="nav"></nav>
+<main><p class="intro" id="intro"></p><div id="main"></div></main>
+<footer><span id="pub"></span> · Powered by ARGUS Core · predictions &amp; trades are append-only (immutable by database trigger)</footer>
+<script>
+const SITE="BnKnRisk";
+const SITES=[["BnKnArgus", "argus.wenxuanxu.uk", "ARGUS 總覽", "ARGUS Overview"], ["BnKnMarkets", "markets.wenxuanxu.uk", "市場數據", "Markets"], ["BnKnPredictions", "predictions.wenxuanxu.uk", "預測記錄", "Predictions"], ["BnKnResearch", "research.wenxuanxu.uk", "研究簡報", "Research"], ["BnKnPortfolio", "portfolio.wenxuanxu.uk", "紙面組合", "Paper Portfolio"], ["BnKnRisk", "risk.wenxuanxu.uk", "風險監控", "Risk"], ["BnKnModels", "models.wenxuanxu.uk", "模型與回測", "Models & Backtests"], ["BnKnArgusArchive", "argusarchive.wenxuanxu.uk", "資料檔案庫", "Data Archive"]];
+const REPO="WenxuanXu-source/argus-data";
+const CONFIG={"panels": [{"file": "intelligence/risk.json", "path": "kill_switch", "kind": "killswitch", "title_zh": "Kill Switch 狀態", "title_en": "Kill Switch"}, {"file": "intelligence/risk.json", "path": "limits", "kind": "kv", "title_zh": "風控限額（獨立確定性模組，Agent 不可修改）", "title_en": "Risk Limits (independent deterministic module; agents cannot modify)"}, {"file": "intelligence/risk.json", "path": "events", "kind": "table", "title_zh": "風險事件", "title_en": "Risk Events", "cols": [["ts", "時間", "Time", "date"], ["severity", "等級", "Severity", "badge"], ["rule", "規則", "Rule"], ["action_taken", "處置", "Action"]]}], "intro_zh": "風控由獨立於所有 AI Agent 的確定性程式碼執行：限額檢查、回撤監控、自動 Kill Switch。Agent 只有建議權。實盤交易閘門（live_trading_gate）預設永久關閉，開啟需要明確的人工授權。", "intro_en": "Risk control is deterministic code independent of all AI agents: limit checks, drawdown monitoring, automatic kill switch. Agents may only advise. The live-trading gate is permanently closed by default and requires explicit human authorization."};
+let LANG=localStorage.getItem("argus_lang")||"zh";
+const $=s=>document.querySelector(s);
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function num(v,d){return v==null?"—":Number(v).toLocaleString("en-US",{maximumFractionDigits:d==null?4:d})}
+function pct(v){if(v==null)return"—";const c=v>=0?"pos":"neg";return `<span class="${c}">${v>=0?"+":""}${Number(v).toFixed(2)}%</span>`}
+function dt(v){return v?String(v).replace("T"," ").slice(0,16):"—"}
+async function fetchData(file){
+  const urls=[`https://raw.githubusercontent.com/${REPO}/main/data/${file}`,
+              `https://cdn.jsdelivr.net/gh/${REPO}@main/data/${file}`];
+  for(const u of urls){try{const r=await fetch(u,{cache:"no-store"});if(r.ok)return await r.json()}catch(e){}}
+  return null;
+}
+function resolve(data,path){if(!path)return data;return path.split(".").reduce((a,k)=>a==null?a:a[k],data)}
+function emptyState(){return `<div class="empty">${LANG==="zh"?"尚無資料 —— 系統運行後自動填充。":"No data yet — populated automatically as the system runs."}</div>`}
+function renderTable(panel,rows){
+  if(!Array.isArray(rows)||!rows.length)return emptyState();
+  if(panel.reverse)rows=[...rows].reverse();
+  const cols=panel.cols;
+  let h="<table><tr>"+cols.map(c=>`<th>${esc(LANG==="zh"?c[1]:c[2])}</th>`).join("")+"</tr>";
+  for(const r of rows.slice(0,120)){
+    h+="<tr>"+cols.map(c=>{
+      const v=r[c[0]],f=c[3];
+      if(f==="num")return `<td>${num(v)}</td>`;
+      if(f==="num6")return `<td>${num(v,6)}</td>`;
+      if(f==="pct")return `<td>${pct(v)}</td>`;
+      if(f==="date")return `<td>${dt(v)}</td>`;
+      if(f==="badge")return `<td><span class="badge ${esc(String(v||""))}">${esc(v==null?"—":v)}</span></td>`;
+      if(f==="bool")return `<td>${v==null?"—":(v?'<span class="pos">✓</span>':'<span class="neg">✗</span>')}</td>`;
+      if(f==="link")return `<td><a href="${esc(r.url||"#")}" target="_blank" rel="noopener">${esc(v)}</a></td>`;
+      if(f==="json")return `<td><div class="json">${esc(JSON.stringify(v))}</div></td>`;
+      return `<td>${esc(v)}</td>`;
+    }).join("")+"</tr>";
+  }
+  return h+"</table>";
+}
+function renderKV(obj){
+  if(!obj||typeof obj!=="object"||!Object.keys(obj).length)return emptyState();
+  return `<div class="kv">`+Object.entries(obj).map(([k,v])=>{
+    const val=(v&&typeof v==="object")?(v.status||JSON.stringify(v)):v;
+    return `<div class="cell"><div class="k">${esc(k)}</div><div class="v">${typeof val==="number"?num(val,0):esc(val)}</div></div>`;
+  }).join("")+`</div>`;
+}
+function renderHealth(obj){
+  if(!obj||!Object.keys(obj).length)return emptyState();
+  return `<div class="kv">`+Object.entries(obj).map(([k,v])=>
+    `<div class="cell"><div class="k">${esc(k)}</div><div class="v"><span class="badge ${esc(v.status)}">${esc(v.status)}</span></div><div class="k">${dt(v.checked_at)}</div></div>`).join("")+`</div>`;
+}
+function renderNarratives(reports,only){
+  if(!Array.isArray(reports)||!reports.length)return emptyState();
+  let rs=reports;if(only)rs=rs.filter(r=>r.agent_id===only);
+  if(!rs.length)return emptyState();
+  return rs.map(r=>{
+    const body=r.narrative?`<div class="narr">${esc(r.narrative)}</div>`:
+      `<div class="narr" style="color:var(--muted)">${LANG==="zh"?"（本次未生成敘述——僅事實記錄）":"(no narrative this run — facts only)"}</div>`;
+    const facts=r.facts&&Object.keys(r.facts).length?`<div class="facts">${esc(JSON.stringify(r.facts,null,1))}</div>`:"";
+    return `<div class="report"><div class="who">${esc(r.agent_id)} · ${esc(r.task)} <span class="badge ${esc(r.status)}">${esc(r.status)}</span> <span style="color:var(--muted);font-size:12px">${dt(r.finished_at)}</span></div>${body}${facts}</div>`;
+  }).join("");
+}
+function renderSparkline(rows,key){
+  if(!Array.isArray(rows)||rows.length<2)return emptyState();
+  const vals=rows.map(r=>Number(r[key])).filter(v=>isFinite(v));
+  if(vals.length<2)return emptyState();
+  const mn=Math.min(...vals),mx=Math.max(...vals),W=1100,H=110;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1)*W).toFixed(1)},${(H-((v-mn)/((mx-mn)||1))*H).toFixed(1)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><polyline points="${pts}"/></svg>
+  <div class="k" style="color:var(--muted);font-size:12px">${num(mn)} → ${num(mx)}（${vals.length} ${LANG==="zh"?"個快照":"snapshots"}）</div>`;
+}
+function renderKill(ks){
+  if(!ks)return emptyState();
+  const armed=ks.armed;
+  return `<div class="kv"><div class="cell"><div class="k">Kill Switch</div><div class="v" style="color:${armed?"var(--red)":"var(--green)"}">${armed?(LANG==="zh"?"已觸發":"ARMED"):(LANG==="zh"?"正常":"SAFE")}</div></div>
+  <div class="cell"><div class="k">${LANG==="zh"?"原因":"Reason"}</div><div class="v" style="font-size:13px">${esc(ks.reason||"—")}</div></div>
+  <div class="cell"><div class="k">${LANG==="zh"?"觸發時間":"Triggered"}</div><div class="v" style="font-size:13px">${dt(ks.triggered_at)}</div></div></div>`;
+}
+function renderMeta(st){
+  if(!st)return emptyState();
+  return `<div class="kv">
+  <div class="cell"><div class="k">${LANG==="zh"?"發布時間":"Published"}</div><div class="v" style="font-size:14px">${dt(st.generated_at)}</div></div>
+  <div class="cell"><div class="k">${LANG==="zh"?"實盤交易":"Live Trading"}</div><div class="v" style="font-size:14px;color:var(--red)">${st.live_trading_enabled?(LANG==="zh"?"已開啟":"ENABLED"):(LANG==="zh"?"關閉（規格要求）":"DISABLED (by spec)")}</div></div>
+  <div class="cell"><div class="k">${LANG==="zh"?"資料仓库":"Data Repo"}</div><div class="v" style="font-size:14px"><a href="https://github.com/${REPO}" target="_blank" rel="noopener">argus-data</a></div></div></div>`;
+}
+async function renderPanel(sec,panel){
+  const data=await fetchData(panel.file);
+  const rows=data==null?null:resolve(data,panel.path||"");
+  let inner;
+  switch(panel.kind){
+    case "table":inner=renderTable(panel,rows);break;
+    case "kv":inner=renderKV(rows);break;
+    case "health":inner=renderHealth(rows);break;
+    case "narratives":inner=renderNarratives(rows,panel.only);break;
+    case "sparkline":inner=renderSparkline(rows,panel.key);break;
+    case "killswitch":inner=renderKill(rows);break;
+    case "meta":inner=renderMeta(data);break;
+    default:inner=emptyState();
+  }
+  if(data==null)inner=`<div class="empty">${LANG==="zh"?"資料快照載入失敗（網路或發布尚未完成）。":"Failed to load snapshot (network or publication pending)."}</div>`+inner;
+  sec.querySelector(".panel").innerHTML=inner;
+}
+function build(){
+  const me=SITES.find(s=>s[0]===SITE);
+  document.title=(LANG==="zh"?me[2]:me[3])+" · ARGUS";
+  $("h1").innerHTML=`<span class="mark">ARGUS</span> · ${esc(LANG==="zh"?me[2]:me[3])}`;
+  $("#intro").textContent=LANG==="zh"?CONFIG.intro_zh:CONFIG.intro_en;
+  $("#nav").innerHTML=SITES.map(s=>`<a href="https://${s[1]}" class="${s[0]===SITE?"cur":""}">${esc(LANG==="zh"?s[2]:s[3])}</a>`).join("");
+  $("#main").innerHTML=CONFIG.panels.map((p,i)=>`<section><h2>${esc(LANG==="zh"?p.title_zh:p.title_en)}</h2><div class="panel" id="p${i}"><div class="empty">…</div></div></section>`).join("");
+  CONFIG.panels.forEach((p,i)=>renderPanel(document.querySelectorAll("section")[i],p));
+  $("#zh").className=LANG==="zh"?"on":"";$("#en").className=LANG==="en"?"on":"";
+  $("#pub").textContent="";
+  fetchData("status.json").then(st=>{if(st)$("#pub").textContent=(LANG==="zh"?"資料發布於 ":"Data published ")+dt(st.generated_at)+" UTC"});
+}
+function setLang(l){LANG=l;localStorage.setItem("argus_lang",l);build()}
+build();
+</script>
+</body>
+</html>
